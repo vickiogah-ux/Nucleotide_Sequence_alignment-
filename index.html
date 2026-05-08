@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nucleotide Sequence Analysis | CSC 442</title>
+  <meta name="description" content="Analyze DNA and RNA nucleotide sequences — detect type, transcribe, translate, and find complements." />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0e1a;
+      --surface:   #111827;
+      --card:      #1a2235;
+      --border:    #2a3a55;
+      --accent:    #3b82f6;
+      --accent2:   #06b6d4;
+      --green:     #10b981;
+      --purple:    #8b5cf6;
+      --orange:    #f59e0b;
+      --red:       #ef4444;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --A: #34d399; --T: #60a5fa; --G: #f472b6; --C: #fbbf24;
+      --U: #a78bfa;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem 4rem;
+    }
+
+    /* ── background glow ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: -1;
+      background:
+        radial-gradient(ellipse 60% 40% at 20% 10%, rgba(59,130,246,.12) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 35% at 80% 80%, rgba(139,92,246,.10) 0%, transparent 70%);
+    }
+
+    .container { max-width: 860px; margin: 0 auto; }
+
+    /* ── header ── */
+    header { text-align: center; margin-bottom: 2.5rem; }
+    .badge {
+      display: inline-flex; align-items: center; gap: .45rem;
+      background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.3);
+      color: var(--accent); font-size: .75rem; font-weight: 600;
+      padding: .3rem .85rem; border-radius: 999px; letter-spacing: .06em;
+      text-transform: uppercase; margin-bottom: 1rem;
+    }
+    h1 {
+      font-size: clamp(1.8rem, 5vw, 2.8rem); font-weight: 700;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa, #34d399);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; line-height: 1.2; margin-bottom: .6rem;
+    }
+    header p { color: var(--muted); font-size: .95rem; }
+
+    /* ── input card ── */
+    .input-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 1.75rem; margin-bottom: 1.5rem;
+      box-shadow: 0 4px 24px rgba(0,0,0,.4);
+    }
+    label { display: block; font-size: .85rem; font-weight: 600;
+            color: var(--accent2); letter-spacing: .05em; margin-bottom: .6rem; }
+
+    textarea {
+      width: 100%; min-height: 90px; resize: vertical;
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 10px; color: var(--text);
+      font-family: 'JetBrains Mono', monospace; font-size: 1rem;
+      padding: .85rem 1rem; outline: none; transition: border-color .2s;
+      letter-spacing: .08em;
+    }
+    textarea:focus { border-color: var(--accent); }
+
+    .hint { font-size: .78rem; color: var(--muted); margin-top: .5rem; }
+
+    /* live type badge */
+    .type-pill {
+      display: inline-block; font-size: .78rem; font-weight: 700;
+      padding: .2rem .7rem; border-radius: 999px; margin-top: .6rem;
+      letter-spacing: .07em; transition: all .3s;
+    }
+    .type-pill.dna  { background: rgba(52,211,153,.15); color: var(--green); border: 1px solid rgba(52,211,153,.35); }
+    .type-pill.rna  { background: rgba(167,139,250,.15); color: var(--purple); border: 1px solid rgba(167,139,250,.35); }
+    .type-pill.err  { background: rgba(239,68,68,.12); color: var(--red); border: 1px solid rgba(239,68,68,.3); }
+    .type-pill.none { display: none; }
+
+    /* ── analyze button ── */
+    .btn-row { display: flex; gap: .75rem; margin-top: 1.1rem; }
+    button {
+      flex: 1; padding: .8rem 1.2rem; border: none; border-radius: 10px;
+      font-family: 'Inter', sans-serif; font-size: .95rem; font-weight: 600;
+      cursor: pointer; transition: all .2s;
+    }
+    #analyzeBtn {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff; box-shadow: 0 4px 16px rgba(59,130,246,.35);
+    }
+    #analyzeBtn:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgba(59,130,246,.5); }
+    #clearBtn {
+      background: var(--surface); color: var(--muted);
+      border: 1px solid var(--border); flex: 0 0 auto; padding: .8rem 1.4rem;
+    }
+    #clearBtn:hover { background: var(--border); color: var(--text); }
+
+    /* ── results ── */
+    #results { display: none; animation: fadeUp .4s ease both; }
+    @keyframes fadeUp {
+      from { opacity:0; transform: translateY(16px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+
+    .section-title {
+      font-size: .72rem; font-weight: 700; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: .9rem;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    .section-title::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+
+    .result-grid { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+    .result-grid.two { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 580px) { .result-grid.two { grid-template-columns: 1fr; } }
+
+    .result-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.1rem 1.2rem;
+      transition: border-color .2s;
+    }
+    .result-card:hover { border-color: rgba(59,130,246,.4); }
+    .result-label {
+      font-size: .72rem; font-weight: 600; color: var(--muted);
+      letter-spacing: .07em; text-transform: uppercase; margin-bottom: .45rem;
+    }
+    .result-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .88rem; word-break: break-all; line-height: 1.7;
+    }
+
+    /* colored bases */
+    .b-A { color: var(--A); font-weight: 600; }
+    .b-T { color: var(--T); font-weight: 600; }
+    .b-G { color: var(--G); font-weight: 600; }
+    .b-C { color: var(--C); font-weight: 600; }
+    .b-U { color: var(--U); font-weight: 600; }
+
+    /* amino acid chips */
+    .aa-chain { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .2rem; }
+    .aa-chip {
+      background: rgba(59,130,246,.12); border: 1px solid rgba(59,130,246,.25);
+      border-radius: 6px; padding: .15rem .5rem;
+      font-family: 'JetBrains Mono', monospace; font-size: .78rem; color: #93c5fd;
+    }
+    .aa-chip.stop {
+      background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.3); color: #fca5a5;
+    }
+
+    .protein-seq {
+      font-family: 'JetBrains Mono', monospace; font-size: 1rem;
+      letter-spacing: .18em; color: var(--green); font-weight: 600; word-break: break-all;
+    }
+
+    /* error box */
+    .error-box {
+      background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.3);
+      border-radius: 10px; padding: 1rem 1.2rem; color: #fca5a5;
+      font-size: .9rem; margin-bottom: 1rem;
+    }
+
+    /* copy btn */
+    .copy-btn {
+      font-size: .7rem; padding: .2rem .55rem; border-radius: 6px;
+      background: rgba(255,255,255,.06); color: var(--muted); border: 1px solid var(--border);
+      cursor: pointer; margin-left: .5rem; vertical-align: middle; transition: all .15s;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,.12); color: var(--text); }
+
+    /* legend */
+    .legend {
+      display: flex; flex-wrap: wrap; gap: .5rem .9rem;
+      margin-top: .6rem; font-size: .73rem;
+    }
+    .legend span { display: flex; align-items: center; gap: .3rem; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    footer { text-align: center; margin-top: 3rem; color: var(--muted); font-size: .78rem; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">🧬 CSC 442 · Bioinformatics</div>
+    <h1>Nucleotide Sequence Analysis</h1>
+    <p>Detect DNA / RNA &nbsp;·&nbsp; Transcribe &nbsp;·&nbsp; Translate &nbsp;·&nbsp; Find Complements</p>
+  </header>
+
+  <!-- INPUT -->
+  <div class="input-card">
+    <label for="seqInput">ENTER NUCLEOTIDE SEQUENCE</label>
+    <textarea id="seqInput" placeholder="e.g.  ATGAAACCCGGGTTTTAA  (DNA)&#10;       or  AUGAAACCCGGGUUUUAA  (RNA)" spellcheck="false"></textarea>
+    <div id="typePill" class="type-pill none"></div>
+    <p class="hint">Accepted bases: A T G C &nbsp;(DNA) &nbsp;|&nbsp; A U G C &nbsp;(RNA). Spaces are ignored.</p>
+
+    <div class="legend">
+      <span><span class="dot" style="background:var(--A)"></span>A</span>
+      <span><span class="dot" style="background:var(--T)"></span>T</span>
+      <span><span class="dot" style="background:var(--G)"></span>G</span>
+      <span><span class="dot" style="background:var(--C)"></span>C</span>
+      <span><span class="dot" style="background:var(--U)"></span>U</span>
+    </div>
+
+    <div class="btn-row">
+      <button id="analyzeBtn" onclick="analyze()">⚡ Analyze Sequence</button>
+      <button id="clearBtn"   onclick="clearAll()">✕ Clear</button>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results"></div>
+
+</div>
+
+<footer>Nucleotide Sequence Analysis Tool &nbsp;·&nbsp; Covenant University &nbsp;·&nbsp; CSC 442</footer>
+
+<script>
+// ── Codon table ────────────────────────────────────────────────────────────────
+const CODONS = {
+  UUU:['Phe','F'], UUC:['Phe','F'], UUA:['Leu','L'], UUG:['Leu','L'],
+  CUU:['Leu','L'], CUC:['Leu','L'], CUA:['Leu','L'], CUG:['Leu','L'],
+  AUU:['Ile','I'], AUC:['Ile','I'], AUA:['Ile','I'], AUG:['Met','M'],
+  GUU:['Val','V'], GUC:['Val','V'], GUA:['Val','V'], GUG:['Val','V'],
+  UCU:['Ser','S'], UCC:['Ser','S'], UCA:['Ser','S'], UCG:['Ser','S'],
+  CCU:['Pro','P'], CCC:['Pro','P'], CCA:['Pro','P'], CCG:['Pro','P'],
+  ACU:['Thr','T'], ACC:['Thr','T'], ACA:['Thr','T'], ACG:['Thr','T'],
+  GCU:['Ala','A'], GCC:['Ala','A'], GCA:['Ala','A'], GCG:['Ala','A'],
+  UAU:['Tyr','Y'], UAC:['Tyr','Y'],
+  UAA:['Stop','*'], UAG:['Stop','*'], UGA:['Stop','*'],
+  CAU:['His','H'], CAC:['His','H'], CAA:['Gln','Q'], CAG:['Gln','Q'],
+  AAU:['Asn','N'], AAC:['Asn','N'], AAA:['Lys','K'], AAG:['Lys','K'],
+  GAU:['Asp','D'], GAC:['Asp','D'], GAA:['Glu','E'], GAG:['Glu','E'],
+  UGU:['Cys','C'], UGC:['Cys','C'], UGG:['Trp','W'],
+  CGU:['Arg','R'], CGC:['Arg','R'], CGA:['Arg','R'], CGG:['Arg','R'],
+  AGU:['Ser','S'], AGC:['Ser','S'], AGA:['Arg','R'], AGG:['Arg','R'],
+  GGU:['Gly','G'], GGC:['Gly','G'], GGA:['Gly','G'], GGG:['Gly','G'],
+};
+
+// ── Core logic ─────────────────────────────────────────────────────────────────
+function detectType(seq) {
+  const bases = new Set(seq.split(''));
+  const dna = new Set(['A','T','G','C']);
+  const rna = new Set(['A','U','G','C']);
+  if ([...bases].every(b => dna.has(b))) return 'DNA';
+  if ([...bases].every(b => rna.has(b))) return 'RNA';
+  const invalid = [...bases].filter(b => !['A','T','G','C','U'].includes(b));
+  throw new Error('Invalid character(s): ' + invalid.join(', '));
+}
+
+function dnaToMrna(dna) { return dna.replaceAll('T','U'); }
+
+function mrnaToTrna(mrna) {
+  const c = {A:'U',U:'A',G:'C',C:'G'};
+  return mrna.split('').map(b => c[b]).join('');
+}
+
+function translateMrna(mrna) {
+  let coding = mrna;
+  const start = mrna.indexOf('AUG');
+  if (start !== -1) coding = mrna.slice(start);
+  const aas = [];
+  for (let i = 0; i + 2 < coding.length; i += 3) {
+    const codon = coding.slice(i, i+3);
+    if (codon.length < 3) break;
+    const aa = CODONS[codon] || ['???','?'];
+    aas.push({ codon, three: aa[0], one: aa[1] });
+    if (aa[0] === 'Stop') break;
+  }
+  return aas;
+}
+
+function rnaComplement(rna) {
+  const c = {A:'U',U:'A',G:'C',C:'G'};
+  return rna.split('').map(b => c[b]).join('');
+}
+
+// ── Coloring ───────────────────────────────────────────────────────────────────
+function colorBases(seq) {
+  return seq.split('').map(b => `<span class="b-${b}">${b}</span>`).join('');
+}
+
+// ── Live type detection as user types ─────────────────────────────────────────
+const seqInput = document.getElementById('seqInput');
+const typePill  = document.getElementById('typePill');
+
+seqInput.addEventListener('input', () => {
+  const raw = seqInput.value.replace(/\s/g,'').toUpperCase();
+  if (!raw) { typePill.className = 'type-pill none'; return; }
+  try {
+    const t = detectType(raw);
+    typePill.textContent = t === 'DNA' ? '🧬 DNA detected' : '🔬 RNA detected';
+    typePill.className = `type-pill ${t.toLowerCase()}`;
+  } catch {
+    typePill.textContent = '⚠ Invalid characters';
+    typePill.className = 'type-pill err';
+  }
+});
+
+// ── Copy helper ────────────────────────────────────────────────────────────────
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓ Copied';
+    setTimeout(() => btn.textContent = orig, 1500);
+  });
+}
+
+function mkCopy(text) {
+  const id = 'c' + Math.random().toString(36).slice(2);
+  return `<button class="copy-btn" id="${id}" onclick="copyText('${text}', document.getElementById('${id}'))">Copy</button>`;
+}
+
+// ── Result card builder ────────────────────────────────────────────────────────
+function card(label, valueHtml, rawText) {
+  return `<div class="result-card">
+    <div class="result-label">${label} ${mkCopy(rawText)}</div>
+    <div class="result-value">${valueHtml}</div>
+  </div>`;
+}
+
+// ── Main analyze ───────────────────────────────────────────────────────────────
+function analyze() {
+  const raw = seqInput.value.replace(/\s/g,'').toUpperCase();
+  const out  = document.getElementById('results');
+
+  if (!raw) {
+    out.innerHTML = `<div class="error-box">⚠ Please enter a nucleotide sequence.</div>`;
+    out.style.display = 'block'; return;
+  }
+
+  let type;
+  try { type = detectType(raw); }
+  catch(e) {
+    out.innerHTML = `<div class="error-box">⚠ ${e.message}</div>`;
+    out.style.display = 'block'; return;
+  }
+
+  let html = '';
+
+  // i) Type + input
+  html += `<div class="section-title">i &nbsp; Sequence Type &amp; Input</div>`;
+  html += `<div class="result-grid">`;
+  html += card('Sequence Type',
+    `<span style="color:${type==='DNA'?'var(--green)':'var(--purple)'}; font-size:1.1rem; font-weight:700">${type}</span>`,
+    type);
+  html += card('Input Sequence', colorBases(raw), raw);
+  html += `</div>`;
+
+  // ii) DNA path
+  if (type === 'DNA') {
+    const mrna = dnaToMrna(raw);
+    const trna = mrnaToTrna(mrna);
+    const aas  = translateMrna(mrna);
+    const threeLetter = aas.map(a => a.three).join(' - ') || 'N/A';
+    const oneLetter   = aas.map(a => a.one).join('') || 'N/A';
+
+    const aaChips = aas.length
+      ? aas.map(a => `<span class="aa-chip${a.three==='Stop'?' stop':''}">${a.three}</span>`).join('')
+      : '<span style="color:var(--muted)">N/A</span>';
+
+    html += `<div class="section-title">ii &nbsp; DNA Analysis (Transcription &amp; Translation)</div>`;
+    html += `<div class="result-grid">`;
+    html += card('mRNA Sequence (5\'→3\')', colorBases(mrna), mrna);
+    html += card('tRNA Anticodon Strand', colorBases(trna), trna);
+    html += `</div>`;
+    html += `<div class="result-grid">`;
+    html += card('Amino Acids — 3-Letter', `<div class="aa-chain">${aaChips}</div>`, threeLetter);
+    html += card('Protein Sequence — 1-Letter', `<div class="protein-seq">${oneLetter}</div>`, oneLetter);
+    html += `</div>`;
+  }
+
+  // iii) RNA path
+  if (type === 'RNA') {
+    const comp    = rnaComplement(raw);
+    const revComp = comp.split('').reverse().join('');
+
+    html += `<div class="section-title">iii &nbsp; RNA Analysis (Complement &amp; Reverse Complement)</div>`;
+    html += `<div class="result-grid two">`;
+    html += card('Complement (3\'→5\')', colorBases(comp), comp);
+    html += card('Reverse Complement (5\'→3\')', colorBases(revComp), revComp);
+    html += `</div>`;
+  }
+
+  out.innerHTML = html;
+  out.style.display = 'block';
+  out.style.animation = 'none';
+  requestAnimationFrame(() => { out.style.animation = ''; });
+  out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function clearAll() {
+  seqInput.value = '';
+  typePill.className = 'type-pill none';
+  document.getElementById('results').style.display = 'none';
+  seqInput.focus();
+}
+
+// Allow Enter (without Shift) to analyze
+seqInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); analyze(); }
+});
+</script>
+</body>
+</html>
